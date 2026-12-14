@@ -149,6 +149,30 @@ def patch_input() -> None:
     )
 
 
+def patch_reboot() -> None:
+    patch_file(
+        Path("kernel/reboot.c"),
+        "ksu_handle_sys_reboot",
+        [
+            (
+                "SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,",
+                "#ifdef CONFIG_KSU\n"
+                "extern int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,\n"
+                "\t\t\t\t void __user **arg);\n"
+                "#endif\n"
+                "SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,",
+            ),
+            (
+                "\t/* We only trust the superuser with rebooting the system. */",
+                "#ifdef CONFIG_KSU\n"
+                "\tksu_handle_sys_reboot(magic1, magic2, cmd, &arg);\n"
+                "#endif\n\n"
+                "\t/* We only trust the superuser with rebooting the system. */",
+            ),
+        ],
+    )
+
+
 def patch_namespace() -> None:
     patch_file(
         Path("fs/namespace.c"),
@@ -211,6 +235,7 @@ def main() -> None:
     patch_read_write()
     patch_stat()
     patch_input()
+    patch_reboot()
     patch_namespace()
     patch_defconfig()
 
