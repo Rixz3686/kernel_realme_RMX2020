@@ -1,0 +1,57 @@
+name: Build RMX2020 KernelSU Next
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout kernel source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential flex libssl-dev python3 zip cpio
+
+      - name: Setup Toolchain
+        run: |
+          git clone --depth=1 https://github.com/sarthakroy2002/android_prebuilts_clang_host_linux-x86_clang-7612306 clang
+          git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9 los-4.9-64
+          git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9 los-4.9-32
+
+      - name: Setup KernelSU Next (legacy)
+        run: |
+          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
+          python3 scripts/patch_ksun.py
+
+      - name: Build Kernel
+        run: |
+          export ARCH=arm64
+          export KBUILD_BUILD_HOST=github
+          export KBUILD_BUILD_USER=builder
+          make O=out ARCH=arm64 RMX2020_defconfig
+          PATH="${PWD}/clang/bin:${PWD}/los-4.9-64/bin:${PWD}/los-4.9-32/bin:${PATH}" \
+          make -j$(nproc --all) O=out \
+            ARCH=arm64 \
+            CC=clang \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE="${PWD}/los-4.9-64/bin/aarch64-linux-android-" \
+            CROSS_COMPILE_ARM32="${PWD}/los-4.9-32/bin/arm-linux-androideabi-" \
+            CONFIG_NO_ERROR_ON_MISMATCH=y
+
+      - name: Package AnyKernel3
+        run: |
+          git clone --depth=1 https://github.com/sarthakroy2002/AnyKernel3.git AnyKernel
+          cp out/arch/arm64/boot/Image.gz-dtb AnyKernel/
+          cd AnyKernel
+          zip -r9 ../RMX2020-KSUN-RUI1-$(date +%Y%m%d).zip * -x .git README.md
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RMX2020-KSUN-Kernel
+          path: RMX2020-KSUN-RUI1-*.zip
