@@ -138,7 +138,13 @@ def patch_input() -> None:
                 "void input_event(struct input_dev *dev,",
             ),
             (
+                "void input_event(struct input_dev *dev,\n"
+                "\t\t unsigned int type, unsigned int code, int value)\n"
+                "{\n"
                 "\tunsigned long flags;",
+                "void input_event(struct input_dev *dev,\n"
+                "\t\t unsigned int type, unsigned int code, int value)\n"
+                "{\n"
                 "\tunsigned long flags;\n\n"
                 "#ifdef CONFIG_KSU\n"
                 "\tif (unlikely(ksu_input_hook))\n"
