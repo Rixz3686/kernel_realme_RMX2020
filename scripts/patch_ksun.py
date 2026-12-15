@@ -2,6 +2,7 @@
 """Patch Realme C3 (RMX2020) 4.14 kernel source for KernelSU Next manual hooks."""
 
 from pathlib import Path
+import re
 
 
 def patch_file(path: Path, marker: str, replacements: list[tuple[str, str]]) -> None:
@@ -221,16 +222,31 @@ def patch_namespace() -> None:
 def patch_defconfig() -> None:
     defconfig = Path("arch/arm64/configs/RMX2020_defconfig")
     text = defconfig.read_text(encoding="utf-8")
+
+    localversion = 'CONFIG_LOCALVERSION="-S.T.R.O.M.-V1"'
+    if re.search(r"^CONFIG_LOCALVERSION=.*$", text, flags=re.MULTILINE):
+        text = re.sub(r"^CONFIG_LOCALVERSION=.*$", localversion, text, count=1, flags=re.MULTILINE)
+    else:
+        if not text.endswith("\n"):
+            text += "\n"
+        text += localversion + "\n"
+
+    text = re.sub(
+        r"^CONFIG_LOCALVERSION_AUTO=y$",
+        "# CONFIG_LOCALVERSION_AUTO is not set",
+        text,
+        flags=re.MULTILINE,
+    )
+
     additions = []
     for opt in ("CONFIG_KSU=y", "CONFIG_KSU_KPROBES_HOOK=n"):
         if opt not in text:
             additions.append(opt)
-    if not additions:
-        print(f"[skip] {defconfig} already has KSU configs")
-        return
-    if not text.endswith("\n"):
-        text += "\n"
-    text += "\n".join(additions) + "\n"
+    if additions:
+        if not text.endswith("\n"):
+            text += "\n"
+        text += "\n".join(additions) + "\n"
+
     defconfig.write_text(text, encoding="utf-8")
     print(f"[ok] updated {defconfig}")
 
