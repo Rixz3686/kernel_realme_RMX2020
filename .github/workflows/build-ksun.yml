@@ -25,7 +25,7 @@ jobs:
 
       - name: Setup KernelSU Next (legacy)
         run: |
-          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
+          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s v3.4.0-legacy
           python3 scripts/patch_ksun.py
 
       - name: Build Kernel
@@ -46,6 +46,7 @@ jobs:
       - name: Package AnyKernel3
         run: |
           git clone --depth=1 https://github.com/sarthakroy2002/AnyKernel3.git AnyKernel
+          sed -i 's/^kernel\.string=.*/kernel.string=S.T.R.O.M.-V1 for Realme Monet (RMX2020)/' AnyKernel/anykernel.sh
           cp out/arch/arm64/boot/Image.gz-dtb AnyKernel/
           cd AnyKernel
           zip -r9 ../RMX2020-KSUN-RUI1-$(date +%Y%m%d).zip * -x .git README.md
